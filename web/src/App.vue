@@ -99,7 +99,7 @@ onBeforeUnmount(() => { window.removeEventListener('popstate', applyLocation); w
         <section class="promo-video-section" aria-labelledby="promo-video-title">
           <div class="section-head"><div><span class="eyebrow">WATCH THE GARDEN</span><h2 id="promo-video-title">从一扇窗，走进拙政园。</h2></div><p>用半分钟看见框景、借景与水岸如何把园林变成一套观看的安排。</p></div>
           <div class="promo-layout">
-            <video class="promo-video" controls preload="none" :poster="assetUrl('/assets/promo/zhuozheng-promo-poster.jpg')" playsinline>
+            <video class="promo-video" controls preload="none" :poster="assetUrl('/assets/promo/zhuozheng-promo-cover.jpg')" playsinline>
               <source :src="assetUrl('/assets/promo/zhuozheng-promo-web-720.mp4')" type="video/mp4">
             </video>
             <div class="promo-notes"><p class="promo-lead">从一扇窗开始，<br>看见一座园林。</p><p>园墙、漏窗、水面与亭阁，改变着我们看风景的方式。跟随短片走进拙政园，再到地图上寻找这些视线。</p><button class="text-link" type="button" @click="navigate('explore')">去地图观察 <span aria-hidden="true">↗</span></button></div>
