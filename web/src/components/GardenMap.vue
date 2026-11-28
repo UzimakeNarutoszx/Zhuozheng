@@ -12,10 +12,11 @@ const props = defineProps({
 
 /* PURE_HELPERS_START：不依赖 Vue / Leaflet / DOM 的纯函数，tests/garden-map.test.mjs 直接抽取求值测试 */
 const TILE_SOURCES = [
-  { id: 'osm', name: 'OpenStreetMap', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 },
-  { id: 'esri', name: 'ArcGIS World Street Map', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', attribution: 'Tiles &copy; Esri', maxZoom: 19 }
+  // 国内访问 Esri 稳定；OSM 官方瓦片在部分网络会整段超时（实测 8s 无响应）。
+  { id: 'esri', name: 'ArcGIS World Street Map', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', attribution: 'Tiles &copy; Esri', maxZoom: 19 },
+  { id: 'osm', name: 'OpenStreetMap', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }
 ]
-const TILE_PRECONNECT_HOSTS = ['https://tile.openstreetmap.org', 'https://server.arcgisonline.com']
+const TILE_PRECONNECT_HOSTS = ['https://server.arcgisonline.com', 'https://tile.openstreetmap.org']
 const TILE_ERROR_LIMIT = 3
 const TILE_TIMEOUT_MS = 8000
 const GARDEN_CENTER = { lat: 31.3238, lng: 120.6307 }
@@ -94,7 +95,20 @@ let map
 let tileLayer = null
 let tileTimer = null
 let tileGeneration = 0
+let resizeObserver = null
+let resizeTimer = null
 const markers = []
+
+// Leaflet 只在创建时测量一次容器尺寸；路由切换、字体/滚动条变化、懒加载后容器变宽变高，
+// 都会让已渲染的瓦片只覆盖旧尺寸，出现大片空白或白色条带。这里主动重测并补瓦片。
+function refreshMapSize() {
+  if (!map || !mapElement.value) return
+  map.invalidateSize({ pan: false, animate: false })
+}
+function scheduleMapRefresh(delay = 120) {
+  clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(refreshMapSize, delay)
+}
 function pointCount(pointId) {
   const count = Number(props.pointCounts?.[pointId] || 0)
   return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0
@@ -135,6 +149,21 @@ function removeTileLayer() {
   if (tileLayer && map) map.removeLayer(tileLayer)
   tileLayer = null
 }
+// 部分瓦片失败（例如网络只通一部分）时，Leaflet 会留下永久空块；此时主动降级：
+// 主源覆盖不足 → 切备用源；备用源仍不足 → 显示离线示意图，避免“半张地图”。
+function degradePartial() {
+  if (!map) return
+  clearTileTimer()
+  tileGeneration += 1
+  removeTileLayer()
+  const state = tileState.value
+  if (!state.backupTried) {
+    tileState.value = { status: 'loading', sourceIndex: 1, backupTried: true, errors: 0, generation: (state.generation || 0) + 1 }
+    startTileCycle(1)
+  } else {
+    tileState.value = { ...state, status: 'failed' }
+  }
+}
 function startTileCycle(sourceIndex) {
   if (!map) return
   removeTileLayer()
@@ -142,6 +171,7 @@ function startTileCycle(sourceIndex) {
   const generation = tileGeneration
   const source = TILE_SOURCES[sourceIndex] || TILE_SOURCES[0]
   let loadedTiles = 0
+  let errorTiles = 0
   const layer = L.tileLayer(source.url, { attribution: source.attribution, maxZoom: source.maxZoom })
   tileLayer = layer
   layer.on('tileload', () => {
@@ -151,12 +181,20 @@ function startTileCycle(sourceIndex) {
   })
   layer.on('tileerror', () => {
     if (generation !== tileGeneration) return
+    errorTiles += 1
     applyTileEvent({ type: 'tileerror' })
   })
   layer.on('load', () => {
+    if (generation !== tileGeneration) return
     // 全部瓦片结束但一张都没成功，基本可判定该源不可用；避免「无报错也无图」卡在 loading。
-    if (generation !== tileGeneration || loadedTiles > 0) return
-    applyTileEvent({ type: 'allerror' })
+    if (loadedTiles === 0) {
+      applyTileEvent({ type: 'allerror' })
+      return
+    }
+    // 有失败且覆盖率明显不足（<60%）时不再接受半张地图。
+    const size = map.getSize()
+    const expectedTiles = (Math.ceil(size.x / 256) + 1) * (Math.ceil(size.y / 256) + 1)
+    if (errorTiles > 0 && loadedTiles < expectedTiles * 0.6) degradePartial()
   })
   layer.addTo(map)
   clearTileTimer()
@@ -196,12 +234,26 @@ onMounted(() => {
     markers.push({ point, marker })
   })
   startTileCycle(0)
+  // 首屏字体/滚动条/懒加载会让容器尺寸在挂载后继续变化，连续补测几次并持续监听。
+  requestAnimationFrame(refreshMapSize)
+  setTimeout(refreshMapSize, 350)
+  setTimeout(refreshMapSize, 1200)
+  map.whenReady(refreshMapSize)
+  if (typeof ResizeObserver !== 'undefined' && mapElement.value) {
+    resizeObserver = new ResizeObserver(() => scheduleMapRefresh())
+    resizeObserver.observe(mapElement.value)
+  }
 })
 watch(() => props.pointCounts, refreshMarkers, { deep: true })
 onBeforeUnmount(() => {
   tileGeneration += 1
   removeTileLayer()
   markers.length = 0
+  clearTimeout(resizeTimer)
+  if (resizeObserver) {
+    resizeObserver.disconnect()
+    resizeObserver = null
+  }
   if (map) map.remove()
   map = undefined
 })

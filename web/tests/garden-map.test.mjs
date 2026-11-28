@@ -26,9 +26,11 @@ function clickErrors(times, state = createTileState()) {
 
 test('主备瓦片源均为公开 https 地址且不带 key', () => {
   assert.equal(TILE_SOURCES.length, 2)
-  assert.equal(TILE_SOURCES[0].id, 'osm')
-  assert.match(TILE_SOURCES[0].url, /^https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png$/)
-  assert.equal(TILE_SOURCES[1].url, 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}')
+  // 国内网络下 Esri 可达性明显好于 OSM，故 Esri 为主源、OSM 为备用。
+  assert.equal(TILE_SOURCES[0].id, 'esri')
+  assert.equal(TILE_SOURCES[0].url, 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}')
+  assert.equal(TILE_SOURCES[1].id, 'osm')
+  assert.match(TILE_SOURCES[1].url, /^https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png$/)
   for (const source of TILE_SOURCES) {
     assert.match(source.url, /^https:\/\//, `${source.id} 必须走 https`)
     assert.ok(source.attribution, `${source.id} 需要版权署名`)
