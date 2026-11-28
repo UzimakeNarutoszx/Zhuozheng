@@ -26,13 +26,13 @@ function clickErrors(times, state = createTileState()) {
 }
 const lastIndex = TILE_SOURCES.length - 1
 
-test('底图源都是国内可访问的 OSM 镜像，并把 Esri 的高缩放占位图挡在原生层级外', () => {
+test('主源用高德（纯中文地名），OSM 镜像与 Esri 依次兜底', () => {
   assert.equal(TILE_SOURCES.length, 4)
-  assert.equal(TILE_SOURCES[0].id, 'osm-de')
-  assert.match(TILE_SOURCES[0].url, /^https:\/\/tile\.openstreetmap\.de\/\{z\}\/\{x\}\/\{y\}\.png$/)
-  assert.equal(TILE_SOURCES[1].id, 'osm-fr')
-  assert.match(TILE_SOURCES[1].url, /^https:\/\/a\.tile\.openstreetmap\.fr\/osmfr\/\{z\}\/\{x\}\/\{y\}\.png$/)
-  assert.equal(TILE_SOURCES[2].id, 'esri')
+  assert.equal(TILE_SOURCES[0].id, 'amap')
+  assert.equal(TILE_SOURCES[0].crs, 'gcj02')
+  assert.equal(TILE_SOURCES[0].maxNativeZoom, 18)
+  assert.match(TILE_SOURCES[0].url, /^https:\/\/webrd0\{s\}\.is\.autonavi\.com\/appmaptile\?/)
+  assert.equal(TILE_SOURCES[0].subdomains, '1234')
   // 官方 OSM 在国内连不上，不能再用
   for (const source of TILE_SOURCES) {
     assert.doesNotMatch(source.url, /^https:\/\/tile\.openstreetmap\.org\//, '官方 OSM 在国内不可达')
@@ -41,15 +41,11 @@ test('底图源都是国内可访问的 OSM 镜像，并把 Esri 的高缩放占
     assert.ok(!/[?&](?:key|token|apikey)=/i.test(source.url), `${source.id} 不能内置 key`)
     assert.ok(['wgs84', 'gcj02'].includes(source.crs))
   }
-  // Esri 在 z17+ 会返回 "Map data not yet available" 占位图 → 原生层级只到 16
-  assert.equal(TILE_SOURCES[2].maxNativeZoom, 16)
-  assert.ok(TILE_SOURCES[2].maxNativeZoom < TILE_SOURCES[2].maxZoom)
-  // 最后兜底用高德（GCJ-02），保证 OSM/Esri 全挂时地图不空白
-  assert.equal(TILE_SOURCES[3].id, 'amap')
-  assert.equal(TILE_SOURCES[3].crs, 'gcj02')
-  assert.equal(TILE_SOURCES[3].maxNativeZoom, 18)
-  assert.match(TILE_SOURCES[3].url, /^https:\/\/webrd0\{s\}\.is\.autonavi\.com\/appmaptile\?/)
-  assert.equal(TILE_SOURCES[3].subdomains, '1234')
+  assert.equal(TILE_SOURCES[1].id, 'osm-de')
+  assert.equal(TILE_SOURCES[2].id, 'osm-fr')
+  assert.equal(TILE_SOURCES[3].id, 'esri')
+  assert.equal(TILE_SOURCES[3].maxNativeZoom, 16)
+  assert.ok(TILE_SOURCES[3].maxNativeZoom < TILE_SOURCES[3].maxZoom)
   for (const host of TILE_PRECONNECT_HOSTS) {
     assert.ok(TILE_SOURCES.some(source => source.url.replace('{s}', '1').startsWith(host)), `${host} 没有对应的瓦片源`)
   }
@@ -73,7 +69,7 @@ test('GCJ-02 与 WGS-84 互转：园内偏移约 400-500m，往返误差可忽�
 
 test('coordForSource 按瓦片坐标系换算：OSM/Esri（WGS-84）要偏移，GCJ 源直用', () => {
   const point = gardenPoints[0]
-  const wgs = coordForSource(point.lat, point.lng, TILE_SOURCES[0])
+  const wgs = coordForSource(point.lat, point.lng, TILE_SOURCES.find(source => source.crs === 'wgs84'))
   assert.notEqual(wgs.lat, point.lat)
   assert.notEqual(wgs.lng, point.lng)
   const gcj = coordForSource(point.lat, point.lng, { crs: 'gcj02' })

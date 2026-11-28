@@ -12,16 +12,16 @@ const props = defineProps({
 
 /* PURE_HELPERS_START：不依赖 Vue / Leaflet / DOM 的纯函数，tests/garden-map.test.mjs 直接抽取求值测试 */
 const TILE_SOURCES = [
-  // 官方 tile.openstreetmap.org 在国内实测连不上；换用 OSM 德国/法国镜像，
-  // 底图观感与原版一致（OSM Carto 风格），且不带 key。
+  // 主源用高德：国内可达、地名是纯中文（OSM 系瓦片会带拼音/英文副标题）；
+  // 其坐标系是 GCJ-02，点位数据本身就是 GCJ-02，直用。
+  { id: 'amap', name: '高德地图', url: 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', attribution: '&copy; 高德地图', maxZoom: 19, maxNativeZoom: 18, subdomains: '1234', crs: 'gcj02' },
+  // 备用：OSM 德国/法国镜像（OSM Carto 风格，带拼音副标题；需要时会把点位换算成 WGS-84）
   { id: 'osm-de', name: 'OpenStreetMap（德国镜像）', url: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png', attribution: '&copy; OpenStreetMap contributors', maxZoom: 19, maxNativeZoom: 19, crs: 'wgs84' },
   { id: 'osm-fr', name: 'OpenStreetMap（法国镜像）', url: 'https://a.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', attribution: '&copy; OpenStreetMap contributors', maxZoom: 19, maxNativeZoom: 19, crs: 'wgs84' },
-  // Esri 在国内高缩放级别会返回 "Map data not yet available" 占位图，所以原生层级只到 16，17-19 由 Leaflet 放大
-  { id: 'esri', name: 'ArcGIS World Street Map', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', attribution: 'Tiles &copy; Esri', maxZoom: 19, maxNativeZoom: 16, crs: 'wgs84' },
-  // 最后兜底：OSM 镜像和 Esri 都失败时用高德，保证地图不空白（GCJ-02 坐标系）
-  { id: 'amap', name: '高德地图', url: 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', attribution: '&copy; 高德地图', maxZoom: 19, maxNativeZoom: 18, subdomains: '1234', crs: 'gcj02' }
+  // 最后兜底：Esri 原生层级只到 16，避开高缩放的 Map data not yet available 占位图
+  { id: 'esri', name: 'ArcGIS World Street Map', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', attribution: 'Tiles &copy; Esri', maxZoom: 19, maxNativeZoom: 16, crs: 'wgs84' }
 ]
-const TILE_PRECONNECT_HOSTS = ['https://tile.openstreetmap.de', 'https://a.tile.openstreetmap.fr', 'https://server.arcgisonline.com', 'https://webrd01.is.autonavi.com']
+const TILE_PRECONNECT_HOSTS = ['https://webrd01.is.autonavi.com', 'https://tile.openstreetmap.de', 'https://a.tile.openstreetmap.fr', 'https://server.arcgisonline.com']
 const TILE_ERROR_LIMIT = 3
 const TILE_TIMEOUT_MS = 8000
 const GARDEN_CENTER = { lat: 31.3243, lng: 120.6293 } // 拙政园中部中心，GCJ-02
