@@ -301,6 +301,9 @@ onBeforeUnmount(() => {
 </template>
 <style scoped>
 .garden-map-frame { position: relative; }
+/* Leaflet 容器可聚焦（键盘平移），但浏览器默认蓝框会像地图多出一条蓝边；改用品牌色且只给键盘焦点。 */
+.garden-map:focus { outline: none; }
+.garden-map:focus-visible { outline: 2px solid var(--clay); outline-offset: 2px; }
 /* 状态类只加在外层：Leaflet 在 .garden-map 上维护自己的 class/内联样式，Vue 不能去 patch 它。 */
 .garden-map-frame.is-degraded .garden-map { pointer-events: none; }
 .garden-map-frame.is-degraded :deep(.leaflet-control-container) { display: none; }
