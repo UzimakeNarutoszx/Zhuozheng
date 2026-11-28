@@ -4,6 +4,8 @@
 // 点位坐标用图片百分比表示：x 从左到右、y 从上到下，0-1。
 export const PLAN_IMAGE = {
   src: '/assets/garden/plan-zhongbu-xibu.webp',
+  // 图片文件名固定、缓存又长，换图时必须改版本号，否则浏览器会用旧图
+  version: '20261128-color',
   width: 2334,
   height: 1398,
   credit: '底图：拙政园中部及西部平面图（教材插图，已获授权；本站填色）'

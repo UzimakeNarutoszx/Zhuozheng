@@ -13,7 +13,7 @@ const props = defineProps({
 })
 
 // 平面图是固定的一张图，用 CRS.Simple（像素坐标）铺，不需要经纬度，也不会去请求任何底图服务。
-const PLAN_URL = assetUrl(PLAN_IMAGE.src)
+const PLAN_URL = `${assetUrl(PLAN_IMAGE.src)}?v=${PLAN_IMAGE.version}`
 const PLAN_BOUNDS = [[0, 0], [PLAN_IMAGE.height, PLAN_IMAGE.width]]
 
 const mapElement = ref(null)

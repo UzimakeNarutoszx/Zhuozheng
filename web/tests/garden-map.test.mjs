@@ -13,8 +13,9 @@ test('底图是本地的教材平面图，不再请求任何在线瓦片服务',
   }
   assert.match(componentSource, /imageOverlay/)
   assert.match(componentSource, /CRS\.Simple/)
-  assert.match(componentSource, /assetUrl\(PLAN_IMAGE\.src\)/)
+  assert.match(componentSource, /assetUrl\(PLAN_IMAGE\.src\)\}\?v=\$\{PLAN_IMAGE\.version\}/)
   assert.match(PLAN_IMAGE.src, /^\/assets\/garden\/[\w-]+\.webp$/)
+  assert.ok(PLAN_IMAGE.version, '换图要带版本号，避免长缓存拿旧图')
 })
 
 test('平面图文件存在，并且保留教材署名', async () => {
