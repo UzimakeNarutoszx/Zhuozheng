@@ -12,14 +12,69 @@ const props = defineProps({
 
 /* PURE_HELPERS_START：不依赖 Vue / Leaflet / DOM 的纯函数，tests/garden-map.test.mjs 直接抽取求值测试 */
 const TILE_SOURCES = [
-  { id: 'osm', name: 'OpenStreetMap', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 },
-  { id: 'esri', name: 'ArcGIS World Street Map', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', attribution: 'Tiles &copy; Esri', maxZoom: 19 }
+  // 官方 tile.openstreetmap.org 在国内实测连不上；换用 OSM 德国/法国镜像，
+  // 底图观感与原版一致（OSM Carto 风格），且不带 key。
+  { id: 'osm-de', name: 'OpenStreetMap（德国镜像）', url: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png', attribution: '&copy; OpenStreetMap contributors', maxZoom: 19, maxNativeZoom: 19, crs: 'wgs84' },
+  { id: 'osm-fr', name: 'OpenStreetMap（法国镜像）', url: 'https://a.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', attribution: '&copy; OpenStreetMap contributors', maxZoom: 19, maxNativeZoom: 19, crs: 'wgs84' },
+  // Esri 在国内高缩放级别会返回 "Map data not yet available" 占位图，所以原生层级只到 16，17-19 由 Leaflet 放大
+  { id: 'esri', name: 'ArcGIS World Street Map', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', attribution: 'Tiles &copy; Esri', maxZoom: 19, maxNativeZoom: 16, crs: 'wgs84' },
+  // 最后兜底：OSM 镜像和 Esri 都失败时用高德，保证地图不空白（GCJ-02 坐标系）
+  { id: 'amap', name: '高德地图', url: 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', attribution: '&copy; 高德地图', maxZoom: 19, maxNativeZoom: 18, subdomains: '1234', crs: 'gcj02' }
 ]
-const TILE_PRECONNECT_HOSTS = ['https://tile.openstreetmap.org', 'https://server.arcgisonline.com']
+const TILE_PRECONNECT_HOSTS = ['https://tile.openstreetmap.de', 'https://a.tile.openstreetmap.fr', 'https://server.arcgisonline.com', 'https://webrd01.is.autonavi.com']
 const TILE_ERROR_LIMIT = 3
 const TILE_TIMEOUT_MS = 8000
-const GARDEN_CENTER = { lat: 31.3238, lng: 120.6307 }
+const GARDEN_CENTER = { lat: 31.3243, lng: 120.6293 } // 拙政园中部中心，GCJ-02
 const FALLBACK_PADDING = 0.35
+
+// 点位数据统一存 GCJ-02（火星坐标）。OSM/Esri 瓦片是 WGS-84，
+// 不换算的话拙政园一带会整体偏西约 400m、偏北约 240m。
+const GCJ_A = 6378245.0
+const GCJ_EE = 0.00669342162296594323
+function outOfChina(lat, lng) {
+  return lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271
+}
+function gcjLat(x, y) {
+  let r = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x))
+  r += (20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2 / 3
+  r += (20 * Math.sin(y * Math.PI) + 40 * Math.sin(y / 3 * Math.PI)) * 2 / 3
+  r += (160 * Math.sin(y / 12 * Math.PI) + 320 * Math.sin(y * Math.PI / 30)) * 2 / 3
+  return r
+}
+function gcjLng(x, y) {
+  let r = 300 + x + 2 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x))
+  r += (20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2 / 3
+  r += (20 * Math.sin(x * Math.PI) + 40 * Math.sin(x / 3 * Math.PI)) * 2 / 3
+  r += (150 * Math.sin(x / 12 * Math.PI) + 300 * Math.sin(x / 30 * Math.PI)) * 2 / 3
+  return r
+}
+function wgs84ToGcj02(lat, lng) {
+  if (outOfChina(lat, lng)) return { lat, lng }
+  const dLat = gcjLat(lng - 105, lat - 35)
+  const dLng = gcjLng(lng - 105, lat - 35)
+  const radLat = lat / 180 * Math.PI
+  let magic = Math.sin(radLat)
+  magic = 1 - GCJ_EE * magic * magic
+  const sqrtMagic = Math.sqrt(magic)
+  const latDelta = (dLat * 180) / ((GCJ_A * (1 - GCJ_EE)) / (magic * sqrtMagic) * Math.PI)
+  const lngDelta = (dLng * 180) / (GCJ_A / sqrtMagic * Math.cos(radLat) * Math.PI)
+  return { lat: lat + latDelta, lng: lng + lngDelta }
+}
+function gcj02ToWgs84(lat, lng) {
+  if (outOfChina(lat, lng)) return { lat, lng }
+  let wgsLat = lat
+  let wgsLng = lng
+  for (let i = 0; i < 5; i += 1) {
+    const gcj = wgs84ToGcj02(wgsLat, wgsLng)
+    wgsLat -= gcj.lat - lat
+    wgsLng -= gcj.lng - lng
+  }
+  return { lat: wgsLat, lng: wgsLng }
+}
+// 五个观察点都落在园内很小一块范围，视作同一坐标系处理即可。
+function coordForSource(lat, lng, source) {
+  return source?.crs === 'gcj02' ? { lat, lng } : gcj02ToWgs84(lat, lng)
+}
 
 function createTileState() {
   return { status: 'loading', sourceIndex: 0, backupTried: false, errors: 0, generation: 0 }
@@ -56,10 +111,11 @@ function latLngToPercent(point, bounds) {
   }
 }
 
-// 失败一次后自动换备用源；备用源也失败才进入 failed。
+// 失败后顺次换下一个源；全部源都失败才进入 failed。
 function failOrFallback(state) {
-  if (!state.backupTried) {
-    return { ...state, status: 'loading', sourceIndex: 1, backupTried: true, errors: 0 }
+  const nextIndex = (state.sourceIndex || 0) + 1
+  if (nextIndex < TILE_SOURCES.length) {
+    return { ...state, status: 'loading', sourceIndex: nextIndex, backupTried: true, errors: 0 }
   }
   return { ...state, status: 'failed' }
 }
@@ -94,6 +150,11 @@ let map
 let tileLayer = null
 let tileTimer = null
 let tileGeneration = 0
+let resizeObserver = null
+let resizeTimer = null
+let mainPin = null
+let centerGcj = null
+let currentCrs = null
 const markers = []
 function pointCount(pointId) {
   const count = Number(props.pointCounts?.[pointId] || 0)
@@ -105,9 +166,15 @@ function tooltipFor(point) {
 }
 function markerIcon(point) {
   const count = pointCount(point.id)
-  const highlight = count ? ' style="border-color:#9c4d35;box-shadow:0 0 0 3px rgba(156,77,53,.18)"' : ''
-  const badge = count ? `<i style="display:inline-block;margin-left:5px;padding:0 6px;border-radius:999px;background:#9c4d35;color:#f5f0e5;font:600 10px/1.7 system-ui,sans-serif;font-style:normal;font-variant-numeric:tabular-nums">${count}</i>` : ''
-  return L.divIcon({ className: 'garden-pin', html: `<span class="garden-point-image"${highlight}><img src="${assetUrl(point.thumb || point.image)}" alt="${point.name}实景" loading="lazy" decoding="async" width="96" height="58" /></span><b>${point.name}${badge}</b>`, iconSize: [96, 58], iconAnchor: [48, 28] })
+  const badge = count ? `<i>${count}</i>` : ''
+  // 保留这版的照片小卡片，但卡片按方位错开、并用细线连回真实点位：
+  // 5 个点都在 100m 内，96px 的卡片直接叠在点上会互相压住。
+  return L.divIcon({
+    className: `garden-pin garden-pin--${point.photoSide || 'east'}`,
+    html: `<span class="garden-pin__dot"></span><span class="garden-pin__card"><span class="garden-point-image"><img src="${assetUrl(point.thumb || point.image)}" alt="${point.name}实景" loading="lazy" decoding="async" width="42" height="42" /></span><b>${point.name}${badge}</b></span>`,
+    iconSize: [1, 1],
+    iconAnchor: [0, 0]
+  })
 }
 function refreshMarkers() {
   for (const entry of markers) {
@@ -135,14 +202,31 @@ function removeTileLayer() {
   if (tileLayer && map) map.removeLayer(tileLayer)
   tileLayer = null
 }
+function applySourceCoords(source) {
+  if (!map || !source || currentCrs === source.crs) return
+  currentCrs = source.crs
+  if (centerGcj) {
+    const center = coordForSource(centerGcj.lat, centerGcj.lng, source)
+    map.setView([center.lat, center.lng], map.getZoom(), { animate: false })
+  }
+  if (mainPin && centerGcj) {
+    const pin = coordForSource(centerGcj.lat, centerGcj.lng, source)
+    mainPin.setLatLng([pin.lat, pin.lng])
+  }
+  for (const entry of markers) {
+    const pos = coordForSource(entry.point.lat, entry.point.lng, source)
+    entry.marker.setLatLng([pos.lat, pos.lng])
+  }
+}
 function startTileCycle(sourceIndex) {
   if (!map) return
   removeTileLayer()
   tileGeneration += 1
   const generation = tileGeneration
   const source = TILE_SOURCES[sourceIndex] || TILE_SOURCES[0]
+  applySourceCoords(source)
   let loadedTiles = 0
-  const layer = L.tileLayer(source.url, { attribution: source.attribution, maxZoom: source.maxZoom })
+  const layer = L.tileLayer(source.url, { attribution: source.attribution, maxZoom: source.maxZoom, maxNativeZoom: source.maxNativeZoom || source.maxZoom, subdomains: source.subdomains || 'abc' })
   tileLayer = layer
   layer.on('tileload', () => {
     if (generation !== tileGeneration) return
@@ -187,15 +271,49 @@ function retryTiles() {
 }
 onMounted(() => {
   if (typeof document !== 'undefined') TILE_PRECONNECT_HOSTS.forEach(ensurePreconnect)
-  map = L.map(mapElement.value, { scrollWheelZoom: false, zoomControl: true }).setView([GARDEN_CENTER.lat, GARDEN_CENTER.lng], 17)
-  L.marker([31.32335, 120.63045], { icon: L.divIcon({ className: 'garden-pin main-pin', html: '<span><i>园</i></span>', iconSize: [40, 40], iconAnchor: [20, 40] }) }).addTo(map).bindTooltip('拙政园', { direction: 'top', offset: [0, -34] })
+  const source = TILE_SOURCES[0]
+  // 以 5 个点的重心作为初始中心：让西侧「水面」和东侧「窗洞」的卡片都留在画面里
+  const centroid = gardenPoints.reduce((acc, point) => ({ lat: acc.lat + point.lat / gardenPoints.length, lng: acc.lng + point.lng / gardenPoints.length }), { lat: 0, lng: 0 })
+  centerGcj = { lat: (centroid.lat + GARDEN_CENTER.lat) / 2, lng: (centroid.lng + GARDEN_CENTER.lng) / 2 }
+  const center = coordForSource(centroid.lat, centroid.lng, source)
+  const pin = coordForSource(centerGcj.lat, centerGcj.lng, source)
+  map = L.map(mapElement.value, { scrollWheelZoom: false, zoomControl: true }).setView([center.lat, center.lng], 18)
+  mainPin = L.marker([pin.lat, pin.lng], { icon: L.divIcon({ className: 'garden-pin main-pin', html: '<span><i>园</i></span>', iconSize: [40, 40], iconAnchor: [20, 40] }) }).addTo(map).bindTooltip('拙政园', { direction: 'top', offset: [0, -34] })
+  currentCrs = source.crs
   gardenPoints.forEach(point => {
-    const marker = L.marker([point.lat, point.lng], { icon: markerIcon(point) }).addTo(map)
+    const pos = coordForSource(point.lat, point.lng, source)
+    const marker = L.marker([pos.lat, pos.lng], { icon: markerIcon(point), keyboard: true, riseOnHover: true, title: `${point.name} · 点击查看造景手法` }).addTo(map)
     marker.on('click', () => emit('open', point.methodId))
+    // Leaflet 在部分浏览器不把 Enter 转成 click，这里补一条键盘激活
+    const element = marker.getElement()
+    if (element) {
+      element.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+          event.preventDefault()
+          emit('open', point.methodId)
+        }
+      })
+    }
     marker.bindTooltip(tooltipFor(point), { direction: 'top', offset: [0, -10] })
     markers.push({ point, marker })
   })
   startTileCycle(0)
+  // Leaflet 只在创建时测量容器尺寸；移动端图片/字体加载后容器变高变宽，
+  // 不主动 invalidateSize 会留下大片空白瓦片（只加载左上角几块）。
+  const refreshSize = () => {
+    if (!map || !mapElement.value) return
+    map.invalidateSize({ pan: false, animate: false })
+  }
+  requestAnimationFrame(refreshSize)
+  setTimeout(refreshSize, 300)
+  setTimeout(refreshSize, 1200)
+  if (typeof ResizeObserver !== 'undefined' && mapElement.value) {
+    resizeObserver = new ResizeObserver(() => {
+      clearTimeout(resizeTimer)
+      resizeTimer = setTimeout(refreshSize, 120)
+    })
+    resizeObserver.observe(mapElement.value)
+  }
 })
 watch(() => props.pointCounts, refreshMarkers, { deep: true })
 onBeforeUnmount(() => {

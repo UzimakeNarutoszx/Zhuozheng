@@ -8,7 +8,7 @@
 - `docs/media/home.png`、`methods.png`、`studio.png` 与 `demo.mp4` 为早期清理源码界面演示，使用程序绘制素材；无声轮播不是当前主宣传片。详细边界见 `docs/MEDIA.md`。
 - 原虚拟角色 GLB 未分发，避免将原设计的权利边界混入本版；界面改为公开版自行绘制的抽象 SVG 花窗，按 MIT 许可。`blender/` 保留项目构建脚本，不包含模型二进制。
 - 前端依赖 Vue、Vite、Leaflet、Three.js、markdown-it，以及 Python 依赖，保留各上游许可；通过包管理器安装，未把依赖源码捆绑进仓库。
-- 在线底图来自 OpenStreetMap，界面保留署名；联网加载受其服务条款约束。
+- 在线底图：优先 OpenStreetMap 德国 / 法国镜像（署名 © OpenStreetMap contributors），备用 Esri World Street Map（Tiles © Esri），最后兜底高德地图（© 高德地图，GCJ-02）；均联网加载并按各服务条款使用。
 
 清理源码运行资源未包含原项目的实拍、学生作品、研究报告、原始视频与 Blender 工程二进制；其园林案例配图为示意而非现场证据。文档中另行提供的正式产品截图和宣传片缩略图仅展示实际部署成果，许可边界独立于源码。
 

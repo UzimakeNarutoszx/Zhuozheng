@@ -21,7 +21,7 @@ npm run build
 npm run preview
 ```
 
-正式图片、来源和许可记录位于 `public/sources/`。地图使用 Leaflet 加 OpenStreetMap 在线底图，需要联网显示瓦片；地图标注与观察内容仍由本项目维护。网站不依赖项目外部目录。
+正式图片、来源和许可记录位于 `public/sources/`。地图用 Leaflet 加载在线瓦片：优先 OpenStreetMap 德国镜像、法国镜像，备用 Esri，最后兜底高德（GCJ-02，会自动把点位换算坐标系）；瓦片需要联网，点位标注与观察点内容由本项目维护。网站不依赖项目外部目录。
 
 ## UI 回归检查
 
