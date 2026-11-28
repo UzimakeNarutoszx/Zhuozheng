@@ -22,3 +22,15 @@ npm run preview
 ```
 
 正式图片、来源和许可记录位于 `public/sources/`。地图使用 Leaflet 加 OpenStreetMap 在线底图，需要联网显示瓦片；地图标注与观察内容仍由本项目维护。网站不依赖项目外部目录。
+
+## UI 回归检查
+
+`scripts/audit-ui.mjs` 把分享信息、移动端点击目标与 skip-link 的检查固化成脚本，可对本地 preview 或线上运行。Playwright 不写进仓库依赖，用环境变量提供：
+
+```bash
+PLAYWRIGHT_MODULE=/path/to/playwright-core \
+CHROMIUM_PATH="/path/to/Chromium" \
+npm run audit:ui -- --base https://jianwen.xin/zhuozheng/ --json /tmp/audit-ui.json
+```
+
+默认检查 `home,methods,studio,login,mine,ask` 六路由、`1440/390/360` 三档宽度：横向溢出、逐路由 title、og:title/description/canonical、移动端导航高度 ≥40px、skip-link 首个 Tab 可见并把焦点移到 `main`。退出码 0/1/2 分别是全过/有失败/缺 Playwright。
