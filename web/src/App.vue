@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import SiteNav from './components/SiteNav.vue'
 import GardenMap from './components/GardenMap.vue'
 import MethodCard from './components/MethodCard.vue'
@@ -26,9 +26,47 @@ import { apiRequest, clearSession, readSession, saveSession } from './utils/api.
 import { prepareCloudWork } from './utils/cloud-work.js'
 import { assetUrl } from './utils/assets.js'
 
+// 每个路由的标题与描述。hash 路由的正文在客户端渲染，爬虫只读得到 index.html 的首页 meta，
+// 所以这里按 page 同步 document.title / description / og:title / og:url，分享时也能拿到当前页信息。
+const PAGE_META = {
+  home: { title: '拙政观景 · 拙政园造景手法', description: '从拙政园出发，观察古典园林如何组织视线与景色。' },
+  methods: { title: '造景手法 · 拙政观景', description: '框景、借景、对景、漏景与障景：五种让园林空间变深的方法。' },
+  'method-detail': { title: '手法详解 · 拙政观景', description: '走近一种造景手法：先停下来观察，再看景色如何被组织。' },
+  explore: { title: '游园观察 · 拙政观景', description: '在真实地图上点击观察点，找到每一处视线对应的造景手法。' },
+  routes: { title: '园内路线 · 拙政观景', description: '按路线走进拙政园，把散落的观察点连成一次完整的游园。' },
+  studio: { title: '我的造景 · 拙政观景', description: '上传一张照片，为它选择一扇取景窗，做一幅自己的园林取景。' },
+  community: { title: '园友作品 · 拙政观景', description: '看看其他人如何在拙政园里取景，也把你的作品放进来。' },
+  ask: { title: '和梅梅聊聊园林 · 拙政观景', description: '梅梅陪你从一扇窗看懂园林：网站怎么用、造景手法怎么看。' },
+  archive: { title: '研学档案 · 拙政观景', description: '八年级江南研学小组的现场照片、吉祥物设计与研究报告。' },
+  reading: { title: '窗框里的拙政园 · 拙政观景', description: '从一扇窗开始，重新学习如何观看。' },
+  mine: { title: '我的 · 拙政观景', description: '管理本机与账号作品，查看问答记录和资料来源。' },
+  login: { title: '登录 · 拙政观景', description: '登录后向梅梅提问，把自己的作品留在账号里。' },
+}
+function upsertMeta(attribute, name, content) {
+  let tag = document.head.querySelector(`meta[${attribute}="${name}"]`)
+  if (!tag) { tag = document.createElement('meta'); tag.setAttribute(attribute, name); document.head.appendChild(tag) }
+  if (tag.getAttribute('content') !== content) tag.setAttribute('content', content)
+}
+function syncPageMeta(next) {
+  const meta = PAGE_META[next] || PAGE_META.home
+  // og:url 用当前真实 hash：像 #method-detail/frame、#mine/records、#gallery 这类深链能被 parseHash 解析回同一页，
+  // 比统一写成 #method-detail 更适合分享；解析不回当前页时才退回 #page。
+  const currentHash = window.location.hash
+  const hash = next === 'home' ? '' : (currentHash && parseHash(currentHash).page === next ? currentHash : `#${next}`)
+  const url = `${window.location.origin}/zhuozheng/${hash}`
+  if (document.title !== meta.title) document.title = meta.title
+  upsertMeta('name', 'description', meta.description)
+  upsertMeta('property', 'og:title', meta.title)
+  upsertMeta('property', 'og:description', meta.description)
+  upsertMeta('property', 'og:url', url)
+  upsertMeta('name', 'twitter:title', meta.title)
+  upsertMeta('name', 'twitter:description', meta.description)
+}
 // 先用 hash 初始化页面，避免深链到 #login/#mine 时先渲染首页、把首页大图也加载一遍。
 const initialLocation = typeof window !== 'undefined' ? parseHash(window.location.hash) : { page: 'home' }
 const page = ref(initialLocation.page || 'home')
+// 首次挂载即写一次（immediate），之后每次路由切换再同步，避免首屏停在 index.html 的默认标题。
+watch(page, syncPageMeta, { immediate: true })
 const selectedMethod = ref(initialLocation.methodId || 'frame')
 const works = ref(readWorks())
 const editingWork = ref(null)
@@ -44,12 +82,14 @@ const currentMethod = computed(() => getMethod(selectedMethod.value))
 const currentMascot = computed(() => ['methods', 'method-detail'].includes(page.value) || (page.value === 'mine' && mineTab.value === 'about') ? mascotCoin : page.value === 'studio' ? mascots.ice : page.value === 'explore' ? mascots.flower : mascots.round)
 const mascotPlacement = computed(() => page.value === 'mine' || page.value === 'explore' || page.value === 'methods' ? 'left' : page.value === 'studio' ? 'right-mid' : 'right-bottom')
 function applyLocation() {
-  if (isRoutesHash(window.location.hash)) { page.value = 'routes'; window.scrollTo({ top: 0, behavior: 'smooth' }); return }
+  if (isRoutesHash(window.location.hash)) { page.value = 'routes'; syncPageMeta('routes'); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
   const location = parseHash(window.location.hash)
   page.value = location.page
   if (location.mineTab) mineTab.value = location.mineTab
   communityId.value = location.communityId || null
   if (location.methodId) selectedMethod.value = location.methodId
+  // 同一页内换 tab / 换手法的 hash 变化不会触发 watch(page)，这里补一次，保证 og:url 跟着实际 hash 走。
+  syncPageMeta(page.value)
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 function navigate(next, methodId = null) {
@@ -60,6 +100,11 @@ function navigate(next, methodId = null) {
   const hash = formatHash(next, methodId)
   if (window.location.hash !== hash) window.history.pushState({}, '', hash)
   applyLocation()
+}
+function skipToMain() {
+  // 不用 href="#main" 直接跳：本站是 hash 路由，改 hash 会被当成一次路由切换（#main → 首页）。
+  const target = document.getElementById('main')
+  if (target) target.focus()
 }
 function openMethod(id) { navigate('method-detail', id) }
 function startStudio(work = null) { navigate('studio'); editingWork.value = work }
@@ -89,8 +134,9 @@ onBeforeUnmount(() => { window.removeEventListener('popstate', applyLocation); w
 
 <template>
   <div class="site">
+    <a class="skip-link" href="#main" @click.prevent="skipToMain">跳到正文</a>
     <SiteNav :current="page === 'method-detail' ? 'methods' : page" @navigate="navigate" />
-    <main>
+    <main id="main" tabindex="-1">
       <section v-if="page === 'home'" class="page home-page">
         <div class="hero">
           <div class="hero-copy"><span class="eyebrow">A FIELD GUIDE TO GARDEN VIEWS</span><h1>拙政观景，<br><em>看见景色如何发生。</em></h1><p class="hero-slogan">邂逅拙政巧景，若见江南芳华</p><p>拙政园把有限的园墙变成了无尽的视线。跟着五种造景手法，走近一扇窗、一座桥和一片水面。</p><div class="hero-actions"><button class="primary-button" @click="navigate('explore')">开始游园 <span>↗</span></button><button class="secondary-button" @click="navigate('methods')">先读懂手法</button><button class="secondary-button" @click="navigate('routes')">园内路线</button></div></div>
@@ -198,4 +244,10 @@ em { color:var(--clay); font-style:normal; } .page-heading { align-items:center;
 .material-link { margin-top:auto; color:var(--clay); font:600 12px system-ui,sans-serif; }
 @media (max-width:900px) { .archive-teaser,.archive-intro { grid-template-columns:1fr; gap:24px; } .archive-photo-grid { grid-template-columns:repeat(3,1fr); } .archive-work-grid { grid-template-columns:repeat(2,1fr); } .material-list { grid-template-columns:1fr; } }
 @media (max-width:560px) { .archive-strip { height:190px; } .archive-photo-grid { grid-template-columns:repeat(2,1fr); } .archive-photo-grid figure:last-child { grid-column:span 2; } .archive-work-grid { grid-template-columns:1fr; } }
+/* 键盘用户跳过一长串导航：默认移出视口，Tab 聚焦后落下显示。 */
+.skip-link { position:fixed; top:12px; left:12px; z-index:100; padding:12px 18px; background:var(--ink); color:#fdf8ee; font:600 14px system-ui,sans-serif; text-decoration:none; transform:translateY(-200%); transition:transform .15s ease; }
+.skip-link:focus { transform:translateY(0); }
+.skip-link:focus-visible { transform:translateY(0); outline:2px solid var(--clay); outline-offset:2px; }
+/* main 只作为跳过链接的落点（tabindex=-1），聚焦时给一圈可见但不抢视觉的提示。 */
+#main:focus-visible { outline:2px solid var(--clay); outline-offset:-2px; }
 </style>

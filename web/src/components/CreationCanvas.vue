@@ -149,7 +149,7 @@ onBeforeUnmount(() => { fileSequence += 1; fileReader?.abort(); frameRequest.can
 .studio-grid { grid-template-columns:minmax(0,1.45fr) minmax(320px,.55fr); gap:0; background:#e8deca; box-shadow:0 22px 60px rgba(55,45,30,.12); border:1px solid rgba(73,53,35,.12); }
 .canvas-wrap { background:#d8cdb9; min-width:0; }
 .canvas-wrap canvas { width:100%; height:auto; display:block; }
-.canvas-meta { display:flex; justify-content:space-between; gap:12px; padding:10px 14px; color:#655d4f; font:11px/1.4 system-ui,sans-serif; letter-spacing:.04em; }
+.canvas-meta { display:flex; justify-content:space-between; gap:12px; padding:10px 14px; color:#5d5549; font:11px/1.4 system-ui,sans-serif; letter-spacing:.04em; }
 .studio-controls { padding:28px; gap:18px; background:#f0e7d6; border-left:1px solid rgba(73,53,35,.12); }
 .upload-button { display:flex !important; align-items:center; gap:10px; text-align:left !important; padding:15px 16px !important; color:#f7f0e4 !important; background:#234943 !important; }
 .upload-button .upload-icon { flex:0 0 28px; display:inline-flex; align-items:center; justify-content:center; height:24px; font-size:24px; line-height:24px; font-weight:300; transform:translateY(1px); }
@@ -162,10 +162,13 @@ onBeforeUnmount(() => { fileSequence += 1; fileReader?.abort(); frameRequest.can
 .frame-grid button { min-height:92px; padding:6px 3px; gap:3px; border:1px solid rgba(73,53,35,.16); background:#f8f1e4; color:#5d5549; transition:transform .15s ease, background .15s ease, border-color .15s ease; }
 .frame-grid button:hover { transform:translateY(-2px); background:#f1e5d1; border-color:rgba(156,77,53,.45); }
 .frame-grid button.selected { border-color:#9c4d35; background:#eadbc5; box-shadow:inset 0 0 0 1px rgba(156,77,53,.24); color:#7d3e2d; }
+/* 全局 .frame-grid button.selected 用的是 --clay，会在选中底色 #eadbc5 上掉到 4.38:1；
+   这里提高一级选择器权重，把选中态压回原本更深的 #7d3e2d（5.94:1）。 */
+.studio-controls .frame-grid button.selected { color:#7d3e2d; }
 .frame-thumb { display:grid; place-items:center; width:100%; height:48px; overflow:hidden; }
 .frame-thumb img { width:100%; height:100%; object-fit:cover; }
 .frame-grid strong { font-size:10px; font-weight:600; white-space:nowrap; }
-.frame-grid small { font-size:9px; color:#847a6a; white-space:nowrap; }
+.frame-grid small { font-size:9px; color:var(--ink-soft); white-space:nowrap; }
 .range-label { grid-template-columns:1fr auto !important; align-items:center; }
 .range-label output { color:#9c4d35; font:12px system-ui,sans-serif; font-variant-numeric:tabular-nums; }
 .range-label input { grid-column:1/-1; accent-color:#9c4d35; }
@@ -175,7 +178,7 @@ onBeforeUnmount(() => { fileSequence += 1; fileReader?.abort(); frameRequest.can
 .field-pair { display:grid; grid-template-columns:1fr; gap:14px; align-items:start; }
 .field-pair > label { align-content:start; }
 .studio-controls label { color:#665c4e; }
-.point-hint { margin:-6px 0 0; color:#847a6a; font:11px/1.7 system-ui,sans-serif; }
+.point-hint { margin:-6px 0 0; color:var(--ink-soft); font:11px/1.7 system-ui,sans-serif; }
 .studio-actions { margin-top:4px; justify-content:flex-start; align-items:center; }
 .studio-actions .primary-button { min-width:132px; }
 .studio-actions .secondary-button { min-width:118px; }
