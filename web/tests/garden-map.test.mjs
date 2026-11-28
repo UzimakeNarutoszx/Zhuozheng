@@ -26,9 +26,10 @@ function clickErrors(times, state = createTileState()) {
 
 test('主备瓦片源均为公开 https 地址且不带 key', () => {
   assert.equal(TILE_SOURCES.length, 2)
-  // 国内网络下 Esri 可达性明显好于 OSM，故 Esri 为主源、OSM 为备用。
-  assert.equal(TILE_SOURCES[0].id, 'esri')
-  assert.equal(TILE_SOURCES[0].url, 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}')
+  // 国内网络实测：高德瓦片 0.09s 可达且 z17 有数据；OSM 官方瓦片 8s 超时，故高德主源、OSM 备用。
+  assert.equal(TILE_SOURCES[0].id, 'amap')
+  assert.match(TILE_SOURCES[0].url, /^https:\/\/webrd0\{s\}\.is\.autonavi\.com\/appmaptile\?/)
+  assert.equal(TILE_SOURCES[0].subdomains, '1234')
   assert.equal(TILE_SOURCES[1].id, 'osm')
   assert.match(TILE_SOURCES[1].url, /^https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png$/)
   for (const source of TILE_SOURCES) {
@@ -36,9 +37,9 @@ test('主备瓦片源均为公开 https 地址且不带 key', () => {
     assert.ok(source.attribution, `${source.id} 需要版权署名`)
     assert.ok(!/[?&](?:key|token|apikey)=/i.test(source.url), `${source.id} 不能内置 key`)
   }
-  // preconnect 主机与瓦片源一致，避免连到无关域名
+  // preconnect 主机与瓦片源一致，避免连到无关域名（{s} 模板按 1 号子域比对）
   for (const host of TILE_PRECONNECT_HOSTS) {
-    assert.ok(TILE_SOURCES.some(source => source.url.startsWith(host)), `${host} 没有对应的瓦片源`)
+    assert.ok(TILE_SOURCES.some(source => source.url.replace('{s}', '1').startsWith(host)), `${host} 没有对应的瓦片源`)
   }
   assert.equal(TILE_TIMEOUT_MS, 8000)
   assert.ok(TILE_ERROR_LIMIT >= 2 && TILE_ERROR_LIMIT <= 5, '连续瓦片错误阈值应在 2-5 之间')

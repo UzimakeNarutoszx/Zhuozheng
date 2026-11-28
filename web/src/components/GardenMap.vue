@@ -12,11 +12,12 @@ const props = defineProps({
 
 /* PURE_HELPERS_START：不依赖 Vue / Leaflet / DOM 的纯函数，tests/garden-map.test.mjs 直接抽取求值测试 */
 const TILE_SOURCES = [
-  // 国内访问 Esri 稳定；OSM 官方瓦片在部分网络会整段超时（实测 8s 无响应）。
-  { id: 'esri', name: 'ArcGIS World Street Map', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', attribution: 'Tiles &copy; Esri', maxZoom: 19 },
+  // 国内网络实测：高德瓦片 0.09s 可达且 z17 有数据；Esri World_Street_Map 在该区域 z17 只有
+  // “Map data not yet available”，OSM 官方瓦片 8s 超时；因此高德主源、OSM 备用。
+  { id: 'amap', name: '高德地图', url: 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', attribution: '&copy; 高德地图', maxZoom: 19, subdomains: '1234' },
   { id: 'osm', name: 'OpenStreetMap', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }
 ]
-const TILE_PRECONNECT_HOSTS = ['https://server.arcgisonline.com', 'https://tile.openstreetmap.org']
+const TILE_PRECONNECT_HOSTS = ['https://webrd01.is.autonavi.com', 'https://tile.openstreetmap.org']
 const TILE_ERROR_LIMIT = 3
 const TILE_TIMEOUT_MS = 8000
 const GARDEN_CENTER = { lat: 31.3238, lng: 120.6307 }
@@ -172,7 +173,7 @@ function startTileCycle(sourceIndex) {
   const source = TILE_SOURCES[sourceIndex] || TILE_SOURCES[0]
   let loadedTiles = 0
   let errorTiles = 0
-  const layer = L.tileLayer(source.url, { attribution: source.attribution, maxZoom: source.maxZoom })
+  const layer = L.tileLayer(source.url, { attribution: source.attribution, maxZoom: source.maxZoom, subdomains: source.subdomains || 'abc' })
   tileLayer = layer
   layer.on('tileload', () => {
     if (generation !== tileGeneration) return
