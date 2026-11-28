@@ -1,6 +1,5 @@
 # 内容来源
 
-- 平面图：教材《拙政园中部及西部平面图》（图 7-135）插图，经使用者确认已获教材授权后在本站使用；扫描件按站点纸本配色重新处理（裁图例、去底色、加深线稿），版权归原教材作者与出版方，不适用 MIT/CC0。
 - UNESCO World Heritage Centre, [Classical Gardens of Suzhou](https://whc.unesco.org/en/list/813/), accessed 2026-10-31.
 - 计成，《园冶》，[维基文库公开文本](https://zh.wikisource.org/wiki/%E5%9C%92%E5%86%B6)，accessed 2026-10-31.
 - 史梓轩等，《探究拙政园中的“借景”“框景”及其蕴含的审美追求分析》，江南研学小组研究报告，完稿日期为原文记载的 2025-12-06。网站提供本地副本 `/materials/jiangnan-research-report.docx`。
