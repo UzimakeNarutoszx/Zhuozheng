@@ -148,25 +148,18 @@ let tileGeneration = 0
 let resizeObserver = null
 let resizeTimer = null
 const markers = []
-let mainPin = null
 let currentCrs = null
-const MAIN_PIN = { lat: 31.3239, lng: 120.6302 } // 拙政园南门/东北街入口，GCJ-02
 
 // 换瓦片源时同步坐标系：高德 GCJ-02 / OSM WGS-84。只改显示坐标，不改数据文件里的原始 WGS-84。
 function applySourceCoords(source) {
   if (!map || !source) return
   if (currentCrs === source.crs) return
   currentCrs = source.crs
-  const center = coordForSource(GARDEN_CENTER.lat, GARDEN_CENTER.lng, source)
-  if (mainPin) {
-    const pin = coordForSource(MAIN_PIN.lat, MAIN_PIN.lng, source)
-    mainPin.setLatLng([pin.lat, pin.lng])
-  }
   for (const entry of markers) {
     const pos = coordForSource(entry.point.lat, entry.point.lng, source)
     entry.marker.setLatLng([pos.lat, pos.lng])
   }
-  map.setView([center.lat, center.lng], map.getZoom(), { animate: false })
+  fitGarden()
 }
 
 // Leaflet 只在创建时测量一次容器尺寸；路由切换、字体/滚动条变化、懒加载后容器变宽变高，
@@ -187,15 +180,21 @@ function tooltipFor(point) {
   const count = pointCount(point.id)
   return count ? `${point.name} · 我的作品 ${count} 幅` : `${point.name} · 点击查看造景手法`
 }
-function markerIcon(point) {
+function markerIcon(point, index = 0) {
   const count = pointCount(point.id)
-  const highlight = count ? ' style="border-color:#9c4d35;box-shadow:0 0 0 3px rgba(156,77,53,.18)"' : ''
-  const badge = count ? `<i style="display:inline-block;margin-left:5px;padding:0 6px;border-radius:999px;background:#9c4d35;color:#f5f0e5;font:600 10px/1.7 system-ui,sans-serif;font-style:normal;font-variant-numeric:tabular-nums">${count}</i>` : ''
-  return L.divIcon({ className: 'garden-pin', html: `<span class="garden-point-image"${highlight}><img src="${assetUrl(point.thumb || point.image)}" alt="${point.name}实景" loading="lazy" decoding="async" width="96" height="58" /></span><b>${point.name}${badge}</b>`, iconSize: [96, 58], iconAnchor: [48, 28] })
+  const badge = count ? `<i>${count}</i>` : ''
+  // 34px 圆形照片 + 交错标签：5 个点挨得近时不再互相压住（原来 96×58 的卡片太挤）。
+  return L.divIcon({
+    className: 'garden-pin',
+    // 地图上只留编号圆点，名称/照片/数量在 hover 或下方列表里看；5 个点挨得近时不再互相压住。
+    html: `<span class="garden-pin__dot">${index + 1}${badge}</span>`,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0]
+  })
 }
 function refreshMarkers() {
   for (const entry of markers) {
-    entry.marker.setIcon(markerIcon(entry.point))
+    entry.marker.setIcon(markerIcon(entry.point, entry.index))
     entry.marker.setTooltipContent(tooltipFor(entry.point))
   }
 }
@@ -218,6 +217,15 @@ function removeTileLayer() {
   clearTileTimer()
   if (tileLayer && map) map.removeLayer(tileLayer)
   tileLayer = null
+}
+function fitGarden() {
+  if (!map) return
+  const source = TILE_SOURCES[tileState.value.sourceIndex] || TILE_SOURCES[0]
+  const latlngs = gardenPoints.map(point => {
+    const pos = coordForSource(point.lat, point.lng, source)
+    return [pos.lat, pos.lng]
+  })
+  if (latlngs.length) map.fitBounds(L.latLngBounds(latlngs), { padding: [56, 56], maxZoom: 18, animate: false })
 }
 function startTileCycle(sourceIndex) {
   if (!map) return
@@ -283,16 +291,15 @@ onMounted(() => {
   const center = coordForSource(GARDEN_CENTER.lat, GARDEN_CENTER.lng, source)
   currentCrs = source.crs
   map = L.map(mapElement.value, { scrollWheelZoom: false, zoomControl: true }).setView([center.lat, center.lng], 17)
-  const mainPos = coordForSource(MAIN_PIN.lat, MAIN_PIN.lng, source)
-  mainPin = L.marker([mainPos.lat, mainPos.lng], { icon: L.divIcon({ className: 'garden-pin main-pin', html: '<span><i>园</i></span>', iconSize: [40, 40], iconAnchor: [20, 40] }) }).addTo(map).bindTooltip('拙政园', { direction: 'top', offset: [0, -34] })
-  gardenPoints.forEach(point => {
+  gardenPoints.forEach((point, index) => {
     const pos = coordForSource(point.lat, point.lng, source)
-    const marker = L.marker([pos.lat, pos.lng], { icon: markerIcon(point) }).addTo(map)
+    const marker = L.marker([pos.lat, pos.lng], { icon: markerIcon(point, index) }).addTo(map)
     marker.on('click', () => emit('open', point.methodId))
     marker.bindTooltip(tooltipFor(point), { direction: 'top', offset: [0, -10] })
-    markers.push({ point, marker })
+    markers.push({ point, marker, index })
   })
   startTileCycle(0)
+  fitGarden()
   // 首屏字体/滚动条/懒加载会让容器尺寸在挂载后继续变化，连续补测几次并持续监听。
   requestAnimationFrame(refreshMapSize)
   setTimeout(refreshMapSize, 350)
@@ -354,7 +361,7 @@ onBeforeUnmount(() => {
       </div>
       <p class="map-live sr-only" role="status" aria-live="polite">{{ liveText }}</p>
     </div>
-    <div v-if="props.pointList" class="map-point-list" aria-label="造景观察点列表"><button v-for="point in gardenPoints" :key="point.id" type="button" @click="emit('open', point.methodId)"><span>{{ point.name }}</span><small>{{ point.text }}</small></button></div>
+    <div v-if="props.pointList" class="map-point-list" aria-label="造景观察点列表"><button v-for="(point, index) in gardenPoints" :key="point.id" type="button" @click="emit('open', point.methodId)"><span><em>{{ index + 1 }}</em>{{ point.name }}</span><small>{{ point.text }}</small></button></div>
   </div>
 </template>
 <style scoped>
