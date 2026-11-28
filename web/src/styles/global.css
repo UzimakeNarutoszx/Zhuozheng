@@ -46,7 +46,7 @@
 .garden-map-shell .garden-map { background:#d8e3dc; }
 @keyframes garden-image-drift { from { transform:scale(1.015) translate3d(-.4%,0,0); } to { transform:scale(1.06) translate3d(.4%,-.6%,0); } }
  .brand-icon { border-radius:9px; }
-.garden-pin .garden-point-image { display:block; width:42px; height:42px; margin:0 auto 3px; padding:2px; border:2px solid #f5f0e5; border-radius:50%; background:#9c4d35; box-shadow:0 3px 10px rgba(23,58,54,.35); overflow:hidden; }
+.garden-pin .garden-point-image { display:block; width:42px; height:42px; margin:0 auto 3px; padding:2px; border:2px solid #f5f0e5; border-radius:50%; background:#e8e0cd; box-shadow:0 3px 10px rgba(23,58,54,.35); overflow:hidden; }
 .garden-pin .garden-point-image img { display:block; width:100%; height:100%; border-radius:50%; object-fit:cover; }
 .leaflet-container .leaflet-marker-pane .map-point-list { display:grid; grid-template-columns:repeat(5,1fr); gap:1px; background:var(--line); }
 .map-point-list button { border:0; background:#eee5d4; color:var(--ink); text-align:left; padding:14px; min-height:92px; }
@@ -69,4 +69,14 @@
   .garden-pin--south .garden-pin__card::after { top: -12px; height: 12px; }
   .garden-pin--east .garden-pin__card::after { left: -12px; width: 12px; }
   .garden-pin--west .garden-pin__card::after { right: -12px; width: 12px; }
+}
+
+/* Leaflet 自带 `.leaflet-container .leaflet-marker-pane img { width:auto }`，
+   特异性比我们高，会把卡片照片压成竖条；这里用同等级选择器把宽高拉回 100%。 */
+.leaflet-container .leaflet-marker-pane .garden-pin .garden-point-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
 }

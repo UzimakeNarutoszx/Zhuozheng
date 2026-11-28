@@ -171,7 +171,7 @@ function markerIcon(point) {
   // 5 个点都在 100m 内，96px 的卡片直接叠在点上会互相压住。
   return L.divIcon({
     className: `garden-pin garden-pin--${point.photoSide || 'east'}`,
-    html: `<span class="garden-pin__dot"></span><span class="garden-pin__card"><span class="garden-point-image"><img src="${assetUrl(point.thumb || point.image)}" alt="${point.name}实景" loading="lazy" decoding="async" width="42" height="42" /></span><b>${point.name}${badge}</b></span>`,
+    html: `<span class="garden-pin__dot"></span><span class="garden-pin__card"><span class="garden-point-image"><img src="${assetUrl(point.thumb || point.image)}" alt="${point.name}实景" decoding="async" width="42" height="42" onerror="this.style.visibility='hidden'" /></span><b>${point.name}${badge}</b></span>`,
     iconSize: [1, 1],
     iconAnchor: [0, 0]
   })
