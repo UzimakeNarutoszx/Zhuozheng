@@ -2,7 +2,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import L from 'leaflet'
 import { gardenPoints } from '../data/garden-points.js'
-import { assetUrl } from '../utils/assets.js'
 const emit = defineEmits(['open'])
 const props = defineProps({
   pointList: { type: Boolean, default: true },
@@ -189,9 +188,9 @@ function tooltipFor(point) {
 }
 function markerIcon(point) {
   const count = pointCount(point.id)
-  const highlight = count ? ' style="border-color:#9c4d35;box-shadow:0 0 0 3px rgba(156,77,53,.18)"' : ''
   const badge = count ? `<i style="display:inline-block;margin-left:5px;padding:0 6px;border-radius:999px;background:#9c4d35;color:#f5f0e5;font:600 10px/1.7 system-ui,sans-serif;font-style:normal;font-variant-numeric:tabular-nums">${count}</i>` : ''
-  return L.divIcon({ className: 'garden-pin', html: `<span class="garden-point-image"${highlight}><img src="${assetUrl(point.thumb || point.image)}" alt="${point.name}实景" loading="lazy" decoding="async" width="96" height="58" /></span><b>${point.name}${badge}</b>`, iconSize: [96, 58], iconAnchor: [48, 28] })
+  // 最早那版的小标志：一个赭石圆点 + 地名，不放照片
+  return L.divIcon({ className: 'garden-pin', html: `<span></span><b>${point.name}${badge}</b>`, iconSize: [86, 44], iconAnchor: [43, 20] })
 }
 function refreshMarkers() {
   for (const entry of markers) {
@@ -282,7 +281,7 @@ onMounted(() => {
   const source = TILE_SOURCES[0]
   const center = coordForSource(GARDEN_CENTER.lat, GARDEN_CENTER.lng, source)
   currentCrs = source.crs
-  map = L.map(mapElement.value, { scrollWheelZoom: false, zoomControl: true }).setView([center.lat, center.lng], 17)
+  map = L.map(mapElement.value, { scrollWheelZoom: false, zoomControl: true }).setView([center.lat, center.lng], 18)
   const mainPos = coordForSource(MAIN_PIN.lat, MAIN_PIN.lng, source)
   mainPin = L.marker([mainPos.lat, mainPos.lng], { icon: L.divIcon({ className: 'garden-pin main-pin', html: '<span><i>园</i></span>', iconSize: [40, 40], iconAnchor: [20, 40] }) }).addTo(map).bindTooltip('拙政园', { direction: 'top', offset: [0, -34] })
   gardenPoints.forEach(point => {
