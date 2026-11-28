@@ -10,12 +10,12 @@ const pureBlock = mapSource.match(/\/\* PURE_HELPERS_START[\s\S]*?\*\/([\s\S]*?)
 assert.ok(pureBlock, 'GardenMap.vue 缺少 PURE_HELPERS 标记，纯函数无法被测试')
 const pureExports = [
   'TILE_SOURCES', 'TILE_PRECONNECT_HOSTS', 'TILE_ERROR_LIMIT', 'TILE_TIMEOUT_MS',
-  'GARDEN_CENTER', 'FALLBACK_PADDING', 'createTileState', 'gardenBounds', 'latLngToPercent', 'advanceTileState'
+  'GARDEN_CENTER', 'FALLBACK_PADDING', 'createTileState', 'gardenBounds', 'latLngToPercent', 'advanceTileState', 'wgs84ToGcj02', 'gcj02ToWgs84'
 ]
 const pureModule = await import(`data:text/javascript;base64,${Buffer.from(`${pureBlock[1]}\nexport { ${pureExports.join(', ')} }`).toString('base64')}`)
 const {
   TILE_SOURCES, TILE_PRECONNECT_HOSTS, TILE_ERROR_LIMIT, TILE_TIMEOUT_MS,
-  GARDEN_CENTER, createTileState, gardenBounds, latLngToPercent, advanceTileState
+  GARDEN_CENTER, createTileState, gardenBounds, latLngToPercent, advanceTileState, wgs84ToGcj02, gcj02ToWgs84
 } = pureModule
 
 function clickErrors(times, state = createTileState()) {
@@ -30,6 +30,11 @@ test('主备瓦片源均为公开 https 地址且不带 key', () => {
   assert.equal(TILE_SOURCES[0].id, 'amap')
   assert.match(TILE_SOURCES[0].url, /^https:\/\/webrd0\{s\}\.is\.autonavi\.com\/appmaptile\?/)
   assert.equal(TILE_SOURCES[0].subdomains, '1234')
+  // 高德是 GCJ-02 且 z19 无瓦片，需转换坐标并把原生层级限到 18；OSM 是 WGS-84。
+  assert.equal(TILE_SOURCES[0].crs, 'gcj02')
+  assert.equal(TILE_SOURCES[0].maxNativeZoom, 18)
+  assert.equal(TILE_SOURCES[1].crs, 'wgs84')
+  assert.equal(TILE_SOURCES[1].maxNativeZoom, 19)
   assert.equal(TILE_SOURCES[1].id, 'osm')
   assert.match(TILE_SOURCES[1].url, /^https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png$/)
   for (const source of TILE_SOURCES) {
@@ -197,4 +202,18 @@ test('状态类加在外层：Vue 不能 patch Leaflet 自己维护的 class', (
   assert.match(mapTag[0], /class="garden-map"/)
   assert.doesNotMatch(mapTag[0], /:class=/, '地图容器上不能有 Vue 动态 class 绑定')
   assert.match(mapSource, /\.garden-map-frame\.is-degraded :deep\(\.leaflet-control-container\) \{ display: none; \}/)
+})
+
+test('GCJ-02 ↔ WGS-84：偏移约 300-800m，往返误差可忽略，境外坐标原样返回', () => {
+  const gcj = { lat: 31.32407, lng: 120.63001 } // 园内远香堂附近（高德坐标）
+  const wgs = gcj02ToWgs84(gcj.lat, gcj.lng)
+  const dLat = (gcj.lat - wgs.lat) * 111000
+  const dLng = (gcj.lng - wgs.lng) * 111000 * Math.cos((gcj.lat * Math.PI) / 180)
+  const distance = Math.hypot(dLat, dLng)
+  assert.ok(distance > 300 && distance < 800, `偏移应在 300-800m，实际 ${distance.toFixed(0)}m`)
+  assert.ok(wgs.lat > gcj.lat, 'WGS 纬度应比 GCJ 略大（向北）')
+  assert.ok(wgs.lng < gcj.lng, 'WGS 经度应比 GCJ 略小（向西）')
+  const back = wgs84ToGcj02(wgs.lat, wgs.lng)
+  assert.ok(Math.abs(back.lat - gcj.lat) < 1e-6 && Math.abs(back.lng - gcj.lng) < 1e-6, '往返误差应小于 1e-6 度')
+  assert.deepEqual(gcj02ToWgs84(35.0, 139.0), { lat: 35.0, lng: 139.0 })
 })
