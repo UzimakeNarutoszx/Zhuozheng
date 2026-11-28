@@ -32,7 +32,7 @@ const PAGE_META = {
   home: { title: '拙政观景 · 拙政园造景手法', description: '从拙政园出发，观察古典园林如何组织视线与景色。' },
   methods: { title: '造景手法 · 拙政观景', description: '框景、借景、对景、漏景与障景：五种让园林空间变深的方法。' },
   'method-detail': { title: '手法详解 · 拙政观景', description: '走近一种造景手法：先停下来观察，再看景色如何被组织。' },
-  explore: { title: '游园观察 · 拙政观景', description: '在拙政园平面示意图上点击观察点，找到每一处视线对应的造景手法。' },
+  explore: { title: '游园观察 · 拙政观景', description: '在拙政园平面图上点击观察点，找到每一处视线对应的造景手法。' },
   routes: { title: '园内路线 · 拙政观景', description: '按路线走进拙政园，把散落的观察点连成一次完整的游园。' },
   studio: { title: '我的造景 · 拙政观景', description: '上传一张照片，为它选择一扇取景窗，做一幅自己的园林取景。' },
   community: { title: '园友作品 · 拙政观景', description: '看看其他人如何在拙政园里取景，也把你的作品放进来。' },
@@ -152,7 +152,7 @@ onBeforeUnmount(() => { window.removeEventListener('popstate', applyLocation); w
           </div>
         </section>
         <div class="intro-band"><div><span class="eyebrow">WHY LOOK CLOSER</span><h2>园林不是一张风景照，<br>而是一套观看的安排。</h2><ImageMotion src="/assets/garden/garden-002.jpg" alt="拙政园水面与建筑" class-name="observation-motion" /></div><p>古典园林用遮挡、引导、呼应和借取组织人的目光。你看到的每一处“自然”，都可能是建筑、植物和路径共同完成的构图。正如研学报告所写：“窗框，不仅是建筑实体上的一道开口，更是一道哲学界限。”</p></div>
-        <section class="map-section"><div class="section-head"><div><span class="eyebrow">WALK THE GARDEN</span><h2>在平面图上观察</h2></div><p>按拙政园中部重绘的平面示意图，点击图上的小标志，看看它对应哪一种造景手法。</p></div><GardenMap @open="openMethod" /></section>
+        <section class="map-section"><div class="section-head"><div><span class="eyebrow">WALK THE GARDEN</span><h2>在平面图上观察</h2></div><p>教材里的拙政园中部平面图，点击图上的小标志，看看它对应哪一种造景手法。</p></div><GardenMap @open="openMethod" /></section>
         <section><div class="section-head"><div><span class="eyebrow">FIVE WAYS OF SEEING</span><h2>五种让空间变深的方法</h2></div><button class="text-link" @click="navigate('methods')">查看全部 <span>↗</span></button></div><div class="methods-grid"><MethodCard v-for="method in methods" :key="method.id" :method="method" @open="openMethod" /></div></section>
         <section class="case-section"><div class="section-head"><div><span class="eyebrow">FROM THE ARCHIVE</span><h2>先看三幅画面</h2></div></div><div class="case-grid"><CaseViewer v-for="item in cases" :key="item.id" :item="item" @open="openMethod" /></div></section>
         <section class="archive-teaser"><div class="archive-teaser-copy"><span class="eyebrow">FROM THE JIANGNAN FIELDWORK</span><h2>一次研学，也可以成为继续观察的起点。</h2><p>八年级研学小组留下的现场照片与窗框设计，正好成为这份园林读本里的另一组视线。</p><button class="secondary-button archive-teaser-button" type="button" @click="navigate('archive')">走进研学档案 ↗</button></div><div class="archive-strip"><ImageMotion v-for="item in [...jiangnanPhotos.slice(0, 2), jiangnanWorks[0]]" :key="item.src" :src="item.src" :alt="item.alt" :motion="false" sizes="(max-width: 900px) 50vw, 25vw" /></div></section>

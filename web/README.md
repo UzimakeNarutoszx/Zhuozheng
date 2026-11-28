@@ -21,7 +21,7 @@ npm run build
 npm run preview
 ```
 
-正式图片、来源和许可记录位于 `public/sources/`。首页与「游园观察」用的拙政园中部平面示意图由 `src/data/garden-plan.js` 的几何数据配合 `src/utils/garden-plan-art.js` 在运行时生成 SVG，经 Leaflet 铺在经纬度范围上，不联网加载瓦片；示意图据公开园林资料重绘，非测绘地图。预览底图可跑 `npm run plan:preview`（输出 /tmp/zhuozheng-plan.svg）。网站不依赖项目外部目录。
+正式图片、来源和许可记录位于 `public/sources/`。首页与「游园观察」用的底图是教材《拙政园中部及西部平面图》（图 7-135）插图，经使用者确认已获教材授权；文件在 `public/assets/garden/plan-zhongbu-xibu.webp`，已裁掉图例与图注并按站点纸本配色重新处理。Leaflet 以 `CRS.Simple` 按图片像素铺图，不联网加载任何瓦片；5 个观察点在 `src/data/garden-points.js` 里以图片百分比记录，改图后只需重标这 5 个坐标。图下保留「教材插图，已获授权」署名。网站不依赖项目外部目录。
 
 ## UI 回归检查
 

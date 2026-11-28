@@ -75,7 +75,7 @@ test('点位地图与 GardenMap 的 pointCounts 结构对齐', () => {
   assert.equal(rows.length, 1)
   assert.equal(rows[0].id, water.id)
   assert.equal(rows[0].count, 3)
-  assert.ok(rows[0].lat !== undefined, '地图点位需要保留经纬度')
+  assert.ok(rows[0].plan !== undefined, '地图点位需要保留平面图坐标')
   assert.deepEqual(pointCountObject(counts), { [water.id]: 3 })
   // 点位数据异常时跳过，不污染地图
   assert.deepEqual(pointRowsWithCounts([null, undefined, { id: water.id }], counts), [{ id: water.id, count: 3 }])

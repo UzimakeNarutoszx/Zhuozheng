@@ -8,8 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs",
-    "audit:ui": "node scripts/audit-ui.mjs",
-    "plan:preview": "node scripts/preview-plan.mjs"
+    "audit:ui": "node scripts/audit-ui.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-vue": "latest",

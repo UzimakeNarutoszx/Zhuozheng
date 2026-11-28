@@ -2,26 +2,28 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import L from 'leaflet'
 import { gardenPoints } from '../data/garden-points.js'
-import { PLAN_BOUNDS } from '../data/garden-plan.js'
-import { planSvgMarkup } from '../utils/garden-plan-art.js'
+import { PLAN_IMAGE, planLatLng } from '../data/garden-plan.js'
+import { assetUrl } from '../utils/assets.js'
 
 const emit = defineEmits(['open'])
 const props = defineProps({
   pointList: { type: Boolean, default: true },
   pointCounts: { type: Object, default: () => ({}) },
-  label: { type: String, default: '拙政园中部平面示意图与造景观察点' }
+  label: { type: String, default: '拙政园中部及西部平面图与造景观察点' }
 })
 
-// 底图是运行时生成的 SVG（不联网、不失真、可换配色），用 data URI 交给 Leaflet 铺在经纬度范围上。
-const PLAN_IMAGE = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(planSvgMarkup())}`
-const PLAN_LATLNG = [[PLAN_BOUNDS.latMin, PLAN_BOUNDS.lngMin], [PLAN_BOUNDS.latMax, PLAN_BOUNDS.lngMax]]
-// 允许在图纸外再拖一点，避免边缘点位被卡在容器边。
-const PAN_PADDING = [0.00045, 0.0009]
+// 平面图是固定的一张图，用 CRS.Simple（像素坐标）铺，不需要经纬度，也不会去请求任何底图服务。
+const PLAN_URL = assetUrl(PLAN_IMAGE.src)
+const PLAN_BOUNDS = [[0, 0], [PLAN_IMAGE.height, PLAN_IMAGE.width]]
 
 const mapElement = ref(null)
 const ready = ref(false)
 
 const listPoints = computed(() => gardenPoints.map((point, index) => ({ ...point, index })))
+const markerLatLng = point => {
+  const { lat, lng } = planLatLng(point)
+  return [lat, lng]
+}
 
 function pointCount(pointId) {
   const count = Number(props.pointCounts?.[pointId] || 0)
@@ -35,7 +37,7 @@ function tooltipFor(point) {
 function markerIcon(point) {
   const count = pointCount(point.id)
   const badge = count ? `<i>${count}</i>` : ''
-  // 只用一个小点 + 地名，不再放照片卡片：图上有 13 个建筑符号，标记再大就糊成一片。
+  // 图上建筑与编号已经很密，标记只留一个赭石小点 + 地名，不再放照片卡片。
   return L.divIcon({
     className: `garden-pin garden-pin--${point.labelSide || 'east'}`,
     html: `<span class="garden-pin__inner"><span class="garden-pin__dot">${badge}</span><span class="garden-pin__name">${point.place}</span></span>`,
@@ -56,7 +58,8 @@ const markers = []
 
 function syncZoomRange() {
   if (!map) return
-  const fitZoom = map.getBoundsZoom(PLAN_LATLNG, false, L.point(16, 16))
+  // 以「整张图刚好放进容器」的缩放为最小缩放：再缩小就只剩四周的纸边了。
+  const fitZoom = map.getBoundsZoom(PLAN_BOUNDS, false)
   map.setMinZoom(fitZoom)
   map.setMaxZoom(fitZoom + 2.5)
 }
@@ -78,32 +81,31 @@ function refreshMarkers() {
 
 onMounted(() => {
   map = L.map(mapElement.value, {
+    crs: L.CRS.Simple,
     zoomControl: false,
-    scrollWheelZoom: false,
     attributionControl: false,
-    zoomSnap: 0.25,
+    // 连续缩放：0.25 的吸附会把「整张图入框」的缩放取整，图会缩在容器中央留大边
+    zoomSnap: 0,
+    scrollWheelZoom: false,
     maxBoundsViscosity: 0.7,
-    // 图纸本身最远只放到能看到 1 个点位的尺度，再放大就只剩线条了。
-    minZoom: 0
+    minZoom: -3
   })
-  planLayer = L.imageOverlay(PLAN_IMAGE, PLAN_LATLNG, { className: 'garden-plan-image', interactive: false }).addTo(map)
-  // 图纸外的留白限制在一屏的 1/3 以内，避免用户把图拖丢。
-  const latSpan = PLAN_BOUNDS.latMax - PLAN_BOUNDS.latMin
-  const lngSpan = PLAN_BOUNDS.lngMax - PLAN_BOUNDS.lngMin
-  map.setMaxBounds([
-    [PLAN_BOUNDS.latMin - latSpan * PAN_PADDING[0] * 1000, PLAN_BOUNDS.lngMin - lngSpan * PAN_PADDING[1] * 1000],
-    [PLAN_BOUNDS.latMax + latSpan * PAN_PADDING[0] * 1000, PLAN_BOUNDS.lngMax + lngSpan * PAN_PADDING[1] * 1000]
-  ])
-  // 桌面端把整张图放进容器；窄屏整张图会缩成一小条，改成贴合 5 个观察点的范围，
-  // 图例和地名才读得清，其余部分靠手势平移。
+  planLayer = L.imageOverlay(PLAN_URL, PLAN_BOUNDS, { className: 'garden-plan-image', interactive: false }).addTo(map)
+  // 图纸外的留白限制在一屏的 1/4 内，避免把图拖丢。
+  const padX = PLAN_IMAGE.width * 0.08
+  const padY = PLAN_IMAGE.height * 0.08
+  map.setMaxBounds([[-padY, -padX], [PLAN_IMAGE.height + padY, PLAN_IMAGE.width + padX]])
+
+  // 桌面端把整张图放进容器；窄屏整张图会缩成一小条，改成贴合 5 个观察点，
+  // 图和地名才读得清，其余部分靠手势平移。
   const narrow = typeof window !== 'undefined' && window.matchMedia('(max-width: 700px)').matches
-  const pointsBounds = L.latLngBounds(gardenPoints.map(point => [point.lat, point.lng]))
+  const pointsBounds = L.latLngBounds(gardenPoints.map(markerLatLng))
   if (narrow) map.fitBounds(pointsBounds, { paddingTopLeft: [40, 46], paddingBottomRight: [104, 46], animate: false })
-  else map.fitBounds(PLAN_LATLNG, { padding: [8, 8], animate: false })
+  else map.fitBounds(PLAN_BOUNDS, { padding: [6, 6], animate: false })
   syncZoomRange()
 
   for (const point of gardenPoints) {
-    const marker = L.marker([point.lat, point.lng], {
+    const marker = L.marker(markerLatLng(point), {
       icon: markerIcon(point),
       keyboard: true,
       riseOnHover: true,
@@ -154,6 +156,9 @@ onBeforeUnmount(() => {
     <div class="garden-map-frame">
       <div ref="mapElement" class="garden-map" :class="{ 'is-ready': ready }" role="application" :aria-label="props.label"></div>
     </div>
+    <p class="garden-plan-credit">
+      {{ PLAN_IMAGE.credit }} · 点击图上的小标志，看它对应哪一种造景手法
+    </p>
     <div v-if="props.pointList" class="map-point-list" aria-label="造景观察点列表">
       <button v-for="point in listPoints" :key="point.id" type="button" @click="emit('open', point.methodId)">
         <span><em>{{ point.index + 1 }}</em>{{ point.name }}</span>
