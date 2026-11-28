@@ -6,7 +6,7 @@ export const PLAN_IMAGE = {
   src: '/assets/garden/plan-zhongbu-xibu.webp',
   width: 2334,
   height: 1398,
-  credit: '底图：拙政园中部及西部平面图（教材插图，已获授权）'
+  credit: '底图：拙政园中部及西部平面图（教材插图，已获授权；本站填色）'
 }
 
 // 图片百分比 -> 图片像素
